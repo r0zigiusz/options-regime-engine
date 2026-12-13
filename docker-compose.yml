@@ -1,0 +1,32 @@
+services:
+  ib-gateway:
+    image: ghcr.io/gnzsnz/ib-gateway:stable
+    restart: always
+    environment:
+      TWS_USERID: ${TWS_USERID}
+      TWS_PASSWORD: ${TWS_PASSWORD}
+      TRADING_MODE: ${TRADING_MODE:-paper}
+      READ_ONLY_API: "yes"                 # the engine never places orders
+      TWOFA_TIMEOUT_ACTION: restart
+      RELOGIN_AFTER_TWOFA_TIMEOUT: "yes"
+      AUTO_RESTART_TIME: "11:45 PM"        # local time from TIME_ZONE, after the nightly batch
+      EXISTING_SESSION_DETECTED_ACTION: primary
+      TIME_ZONE: America/New_York
+      TWS_SETTINGS_PATH: /home/ibgateway/tws_settings
+      VNC_SERVER_PASSWORD: ${VNC_SERVER_PASSWORD:-}
+    volumes:
+      - ./data/tws_settings:/home/ibgateway/tws_settings
+    ports:
+      # VNC bound to localhost only; reach it via an SSH tunnel (ssh -L 5900:localhost:5900)
+      - "127.0.0.1:5900:5900"
+    # The API port (4003 live / 4004 paper) is NOT published to the host.
+    # The backend connects over the compose network: ib-gateway:<IB_PORT>
+
+  backend:
+    build: ./backend
+    restart: always
+    env_file: .env
+    environment:
+      IB_HOST: ib-gateway
+    depends_on:
+      - ib-gateway
